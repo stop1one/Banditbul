@@ -162,6 +162,11 @@ code { background: var(--panel-3); border-radius: 4px; padding: 1px 5px; font-si
 .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
 .textLayer.selecting .endOfContent { top: 0; }
 .textLayer span.search-hit { background: rgba(255, 140, 0, 0.4); border-radius: 2px; }
+/* PDF 링크(하이퍼링크, 참조): 텍스트 레이어 위에 놓인 투명한 클릭 영역. 주석 도구가 켜져 있으면 끄고 글자 선택에 양보한다 */
+.link-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.link-layer a { position: absolute; pointer-events: auto; cursor: pointer; border-radius: 2px; user-select: none; -webkit-user-drag: none; }
+.link-layer a:hover { background: rgba(60, 120, 255, 0.16); }
+.viewer-scroll.tool-on .link-layer a { pointer-events: none; }
 /* 그림, 표, 수식 블록을 칩으로 추가하는 버튼 (흰 종이 위에 놓이므로 테마와 무관하게 어두운 알약) */
 .block-hit { position: absolute; z-index: 3; pointer-events: none; border-radius: 4px; }
 .block-hit button { position: absolute; top: 3px; right: 3px; pointer-events: auto; opacity: 0; font-size: 11px; padding: 2px 9px; background: #06210f; color: #5cf58a; transition: opacity 0.12s; }

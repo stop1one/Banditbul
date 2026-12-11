@@ -37,6 +37,46 @@ export async function readOutline(doc: PdfDoc): Promise<OutlineEntry[]> {
   return out;
 }
 
+/** 페이지 위의 링크 주석 하나. rect는 PDF pt, 원점 왼쪽 위. url이 있으면 외부 링크, dest가 있으면 문서 안 이동. */
+export interface PageLink { id: string; rect: [number, number, number, number]; url?: string; dest?: string | unknown[] }
+
+/** 페이지의 링크 주석(하이퍼링크, 인용·그림·수식 참조)을 읽는다. 다른 종류의 주석과 동작(action)은 다루지 않는다. */
+export async function readLinks(page: PdfPage): Promise<PageLink[]> {
+  const viewport = page.getViewport({ scale: 1 });
+  const links: PageLink[] = [];
+  for (const a of await page.getAnnotations()) {
+    if (a.subtype !== "Link" || !Array.isArray(a.rect)) continue;
+    // url은 pdf.js가 허용된 스킴(http, https, mailto 등)만 남긴 값이다. unsafeUrl은 쓰지 않는다.
+    const url = typeof a.url === "string" ? a.url : undefined;
+    const dest = typeof a.dest === "string" || Array.isArray(a.dest) ? a.dest : undefined;
+    if (!url && !dest) continue;
+    const [x1, y1] = viewport.convertToViewportPoint(a.rect[0], a.rect[1]);
+    const [x2, y2] = viewport.convertToViewportPoint(a.rect[2], a.rect[3]);
+    links.push({ id: String(a.id), rect: [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)], url, dest });
+  }
+  return links;
+}
+
+/** 링크의 목적지를 페이지와 그 안의 위치(PDF pt, 원점 왼쪽 위)로 바꾼다. 찾지 못하면 null. */
+export async function resolveDest(doc: PdfDoc, dest: string | unknown[]): Promise<{ page_idx: number; x: number; y: number } | null> {
+  try {
+    const explicit = typeof dest === "string" ? await doc.getDestination(dest) : dest;
+    if (!Array.isArray(explicit) || explicit[0] == null) return null;
+    const page_idx = Number.isInteger(explicit[0]) ? (explicit[0] as number) : await doc.getPageIndex(explicit[0]);
+    if (page_idx < 0 || page_idx >= doc.numPages) return null;
+    // 목적지 형식마다 위쪽 좌표의 자리가 다르다: XYZ는 [left, top, zoom], FitH/FitBH는 [top], FitR은 [left, bottom, right, top].
+    const kind = explicit[1]?.name;
+    const left = kind === "XYZ" || kind === "FitR" ? explicit[2] : null;
+    const top = kind === "XYZ" ? explicit[3] : kind === "FitH" || kind === "FitBH" ? explicit[2] : kind === "FitR" ? explicit[5] : null;
+    if (typeof top !== "number") return { page_idx, x: 0, y: 0 };
+    const viewport = (await doc.getPage(page_idx + 1)).getViewport({ scale: 1 });
+    const [x, y] = viewport.convertToViewportPoint(typeof left === "number" ? left : 0, top);
+    return { page_idx, x: Math.max(0, x), y: Math.max(0, y) };
+  } catch {
+    return null; // 깨진 목적지
+  }
+}
+
 const textCache = new WeakMap<PdfDoc, Map<number, string>>();
 
 export async function pageText(doc: PdfDoc, pageIdx: number): Promise<string> {

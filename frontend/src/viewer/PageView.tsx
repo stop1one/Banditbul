@@ -1,8 +1,8 @@
-import { memo, useEffect, useRef } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { Annotation, BlockSummary, Quad } from "../api";
 import { useStore } from "../store";
 import { NoteLayer } from "./Notes";
-import { pdfjs, type PageSize, type PdfDoc } from "./pdf";
+import { pdfjs, readLinks, resolveDest, type PageLink, type PageSize, type PdfDoc } from "./pdf";
 
 interface Props {
   doc: PdfDoc;
@@ -17,12 +17,21 @@ interface Props {
   searchQuery: string;
 }
 
-/** 한 페이지: 캔버스 + 주석 오버레이 + 텍스트 레이어 + 그림/표/수식 선택 버튼. 보일 때만 그린다. */
+/** 한 페이지: 캔버스 + 주석 오버레이 + 텍스트 레이어 + 링크 + 그림/표/수식 선택 버튼. 보일 때만 그린다. */
 export const PageView = memo(function PageView({ doc, pageIdx, size, scale, visible, annotations, blocks, flash, ghost, searchQuery }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const pinChip = useStore((s) => s.pinChip);
   const openNote = useStore((s) => s.openNote);
+  const [links, setLinks] = useState<PageLink[]>([]);
+
+  // PDF의 링크 주석. 좌표가 PDF pt라서 확대 비율이 바뀌어도 다시 읽지 않는다.
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    doc.getPage(pageIdx + 1).then(readLinks).then((found) => { if (!cancelled) setLinks(found); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [doc, pageIdx, visible]);
 
   useEffect(() => {
     if (!visible) return;
@@ -76,6 +85,18 @@ export const PageView = memo(function PageView({ doc, pageIdx, size, scale, visi
         {flash?.map((q, i) => <rect key={i} className="flash" x={q[0]} y={q[1]} width={q[2] - q[0]} height={q[3] - q[1]} rx={2} />)}
       </svg>
       {visible && <div ref={textRef} className="textLayer" />}
+      {visible && links.length > 0 && (
+        <div className="link-layer">
+          {links.map((l) => (
+            <a
+              key={l.id} draggable={false}
+              href={l.url ?? "#"} target={l.url ? "_blank" : undefined} rel={l.url ? "noopener noreferrer" : undefined} title={l.url}
+              style={{ left: l.rect[0] * scale, top: l.rect[1] * scale, width: (l.rect[2] - l.rect[0]) * scale, height: (l.rect[3] - l.rect[1]) * scale }}
+              onClick={(e) => { e.stopPropagation(); if (!l.url) { e.preventDefault(); void followDest(doc, l.dest!); } }}
+            />
+          ))}
+        </div>
+      )}
       {visible && blocks.map((b) => (
         <div key={b.block_id} className={`block-hit ${b.kind}`} style={{ left: b.bbox[0] * scale, top: b.bbox[1] * scale, width: (b.bbox[2] - b.bbox[0]) * scale, height: (b.bbox[3] - b.bbox[1]) * scale }}>
           <button
@@ -90,6 +111,13 @@ export const PageView = memo(function PageView({ doc, pageIdx, size, scale, visi
 });
 
 export const KIND_LABEL: Record<string, string> = { image: "그림", table: "표", equation: "수식", text: "본문" };
+
+/** 문서 안 링크(인용, 그림·수식 번호, 각주): 목적지로 스크롤한다. 크기 없는 사각형을 넘겨 위치만 맞춘다. */
+async function followDest(doc: PdfDoc, dest: string | unknown[]): Promise<void> {
+  const target = await resolveDest(doc, dest);
+  if (!target) return;
+  useStore.getState().jumpTo(target.page_idx, [[target.x, target.y, target.x, target.y]]);
+}
 
 function AnnotationShape({ ann, open }: { ann: Annotation; open: boolean }) {
   if (ann.type === "note") {
