@@ -111,6 +111,8 @@ code { background: var(--panel-3); border-radius: 4px; padding: 1px 5px; font-si
 .reader { display: flex; flex-direction: column; height: 100%; }
 .toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--bg); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .toolbar .title { font-weight: 700; max-width: 26vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0 6px 0 2px; }
+.toolbar .title + button.icon { margin: 0 4px 0 -8px; flex: none; }
+.toolbar .title-input { width: 26vw; min-width: 160px; flex: none; margin: 0 6px 0 2px; padding: 4px 10px; font-weight: 700; }
 .toolbar .group { display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--panel-2); border-radius: 9999px; flex: none; }
 .toolbar .group .muted { padding-right: 4px; white-space: nowrap; }
 .toolbar .page-input { width: 40px; text-align: center; padding: 4px 2px; background: var(--panel-3); box-shadow: none; font-weight: 600; font-size: 13px; }

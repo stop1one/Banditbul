@@ -22,6 +22,7 @@ const ICONS: Record<string, ReactNode> = {
   stop: <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none" />,
   image: <><rect x="4" y="5" width="16" height="14" rx="2" /><circle cx="9" cy="10" r="1.5" /><path d="M4 16l4.5-4 4 3.5 3-2.5 4.5 4" /></>,
   table: <><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M4 10h16M4 14.5h16M10 5v14" /></>,
+  download: <path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" />,
   note: <path d="M5 4h14v10l-5 6H5zM14 20v-6h5" />,
   sigma: <path d="M17 6V5H7l6 7-6 7h10v-1" />,
 };

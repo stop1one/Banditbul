@@ -84,6 +84,17 @@ export const api = {
   patchPaper: (id: string, body: { title?: string; read_state?: ReadState }) => request<Paper>(`/api/papers/${id}`, json("PATCH", body)),
   deletePaper: (id: string) => request<{ ok: boolean }>(`/api/papers/${id}`, { method: "DELETE" }),
   pdfUrl: (id: string) => `/api/papers/${id}/pdf`,
+  /** 주석을 써넣은 PDF 사본. 파일 이름은 서버가 정한 것을 쓴다. */
+  exportPdf: async (id: string) => {
+    const res = await fetch(`/api/papers/${id}/export`);
+    if (!res.ok) {
+      let detail = res.statusText;
+      try { detail = String((await res.json()).detail ?? detail); } catch { /* 본문이 JSON이 아님 */ }
+      throw new ApiError(res.status, detail);
+    }
+    const encoded = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get("Content-Disposition") ?? "")?.[1];
+    return { blob: await res.blob(), filename: encoded ? decodeURIComponent(encoded) : "annotated.pdf" };
+  },
   imageUrl: (id: string, imgPath: string) => `/api/papers/${id}/images/${encodeURIComponent(imgPath.split("/").pop() ?? "")}`,
   parseStatus: (id: string) => request<ParseStatus>(`/api/papers/${id}/parse`),
   reparse: (id: string) => request<ParseStatus>(`/api/papers/${id}/parse`, { method: "POST" }),

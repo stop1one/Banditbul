@@ -7,14 +7,15 @@ import re
 import shutil
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from pypdf import PdfReader
 
-from .. import config, db
+from .. import config, db, pdf_export
 from ..parsing import content_index, locate as locate_mod, mineru_runner
 
 router = APIRouter(prefix="/api/papers", tags=["papers"])
@@ -143,6 +144,29 @@ async def delete_paper(paper_id: str) -> dict[str, bool]:
 def paper_pdf(paper_id: str) -> FileResponse:
     get_paper(paper_id)
     return FileResponse(config.paper_dir(paper_id) / "original.pdf", media_type="application/pdf")
+
+
+@router.get("/{paper_id}/export")
+def export_pdf(paper_id: str) -> Response:
+    """주석을 써넣은 PDF 사본을 내려준다. 원본 파일은 그대로 둔다."""
+    paper = get_paper(paper_id)
+    annotations = db.fetch_all("SELECT * FROM annotations WHERE paper_id = ? ORDER BY page_idx, created_at", (paper_id,))
+    try:
+        data = pdf_export.annotated_pdf(config.paper_dir(paper_id) / "original.pdf", annotations)
+    except Exception as exc:  # noqa: BLE001 - 손상되거나 암호가 걸린 PDF의 예외 종류가 다양하다
+        raise HTTPException(422, f"주석을 넣은 PDF를 만들지 못했습니다: {exc}") from exc
+    name = f"{_file_stem(paper['title']) or Path(paper['filename']).stem}.pdf"
+    return Response(data, media_type="application/pdf",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
+
+
+def _file_stem(title: str) -> str:
+    """논문 이름을 파일 이름으로. 파일 시스템이 받지 않는 글자만 바꾼다."""
+    stem = re.sub(r'[\x00-\x1f/\\:*?"<>|]+', " ", title)
+    stem = re.sub(r"\s+", " ", stem).strip(" .")
+    if stem.lower().endswith(".pdf"):
+        stem = stem[:-4].rstrip(" .")
+    return stem[:150].rstrip(" .")
 
 
 @router.get("/{paper_id}/parse")
