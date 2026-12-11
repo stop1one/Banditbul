@@ -1,0 +1,12 @@
+#!/bin/sh
+# 처음 한 번: Python/프런트 의존성 설치, MinerU 모델 내려받기, 프런트 빌드.
+set -eu
+cd "$(dirname "$0")/.."
+uv sync
+(cd frontend && npm install && npm run build)
+# 모델은 MinerU 기본 캐시(~/.mineru/models)에 받는다. 약 2GB.
+uv run mineru-kit models download --tier standard
+for cli in claude codex; do
+  command -v "$cli" >/dev/null 2>&1 || echo "알림: $cli CLI가 없습니다. 설치하면 설정 화면에서 로그인할 수 있습니다."
+done
+echo "완료. scripts/start 로 실행하세요."

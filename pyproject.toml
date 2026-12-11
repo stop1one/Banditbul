@@ -1,0 +1,29 @@
+[project]
+name = "banditbul"
+version = "0.1.0"
+description = "논문 PDF를 읽으며 Claude/Codex 구독 CLI로 질문하는 로컬 웹 리더"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "fastapi>=0.167.0",
+    "httpx>=0.29.0",
+    "mineru[all]>=4.3.0",
+    "pydantic>=2.14.4",
+    "pypdf>=7.3.1",
+    "python-multipart>=0.0.34",
+    "rapidfuzz>=3.14.7",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]

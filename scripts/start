@@ -1,0 +1,10 @@
+#!/bin/sh
+# 실행: 빌드된 프런트를 백엔드가 함께 서빙한다. 포트 하나, 127.0.0.1 전용.
+set -eu
+cd "$(dirname "$0")/.."
+PORT="${BANDITBUL_PORT:-8765}"
+if [ ! -f frontend/dist/index.html ]; then
+  (cd frontend && { [ -d node_modules ] || npm install; } && npm run build)
+fi
+echo "http://127.0.0.1:$PORT 에서 실행합니다. (종료: Ctrl+C)"
+exec uv run uvicorn backend.app.main:app --host 127.0.0.1 --port "$PORT"

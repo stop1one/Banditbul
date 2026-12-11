@@ -1,0 +1,10 @@
+#!/bin/sh
+# 개발 실행: 백엔드(자동 재시작) + Vite 개발 서버. http://127.0.0.1:5173
+set -eu
+cd "$(dirname "$0")/.."
+PORT="${BANDITBUL_PORT:-8765}"
+[ -d frontend/node_modules ] || (cd frontend && npm install)
+uv run uvicorn backend.app.main:app --host 127.0.0.1 --port "$PORT" --reload --reload-dir backend &
+BACKEND=$!
+trap 'kill $BACKEND 2>/dev/null || true' EXIT INT TERM
+(cd frontend && BANDITBUL_PORT="$PORT" npm run dev)
